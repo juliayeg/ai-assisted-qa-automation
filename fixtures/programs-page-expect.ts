@@ -5,6 +5,8 @@ import type { NewProgramModal } from '../pages/NewProgramModal';
 import type { ProgramsPage } from '../pages/ProgramsPage';
 
 const saveTimeout = 60_000;
+/** Large shared catalogs can delay list refresh after create; use explicit timeout (not Playwright 5s default). */
+const listPresenceTimeout = 30_000;
 
 export async function expectProgramsPageReady(programs: ProgramsPage): Promise<void> {
   await expect(programs.heading).toBeVisible();
@@ -92,8 +94,29 @@ export async function createProgramAndReturnToList(
   programName: string,
   description: string,
 ): Promise<void> {
-  await createProgramAndExpect(programs, programName, description, { hideTimeout: 30_000 });
+  await createProgramAndExpect(programs, programName, description, { hideTimeout: saveTimeout });
   await gotoProgramsAndReady(programs);
+  await expectProgramInList(programs, programName);
+}
+
+async function expectProgramPresentInList(
+  programs: ProgramsPage,
+  programName: string,
+  options?: { waitForActionButton?: 'edit' | 'delete' },
+): Promise<void> {
+  if (options?.waitForActionButton === 'edit') {
+    await expect(programs.editProgramButton(programName)).toBeVisible({
+      timeout: listPresenceTimeout,
+    });
+    return;
+  }
+  if (options?.waitForActionButton === 'delete') {
+    await expect(programs.deleteProgramButton(programName)).toBeVisible({
+      timeout: listPresenceTimeout,
+    });
+    return;
+  }
+  await expect(programs.programNameText(programName)).toBeVisible({ timeout: listPresenceTimeout });
 }
 
 export async function expectProgramCreated(
@@ -104,11 +127,9 @@ export async function expectProgramCreated(
   await expect(programs.newProgramModal.dialog).toBeHidden({
     timeout: options?.hideTimeout ?? saveTimeout,
   });
-  if (options?.waitForActionButton === 'edit') {
-    await expect(programs.editProgramButton(programName)).toBeVisible({ timeout: 30_000 });
-  } else if (options?.waitForActionButton === 'delete') {
-    await expect(programs.deleteProgramButton(programName)).toBeVisible({ timeout: 30_000 });
-  }
+  await expectProgramPresentInList(programs, programName, {
+    waitForActionButton: options?.waitForActionButton,
+  });
 }
 
 export async function createProgramAndExpect(
@@ -127,6 +148,10 @@ export async function saveEditProgram(modal: EditProgramModal): Promise<void> {
   await expect(modal.dialog).toBeHidden({ timeout: saveTimeout });
 }
 
+/**
+ * Asserts how many table rows match {@link programName}. Callers that just created a program should use
+ * {@link createProgramAndExpect} / {@link createProgramAndReturnToList} / seed helpers first — they wait for list presence.
+ */
 export async function expectProgramRowCount(
   programs: ProgramsPage,
   programName: string,
@@ -139,8 +164,8 @@ export async function expectProgramInList(
   programs: ProgramsPage,
   programName: string,
 ): Promise<void> {
-  await expect(programs.table).toBeVisible({ timeout: 30_000 });
-  await expect(programs.programNameText(programName)).toBeVisible();
+  await expect(programs.table).toBeVisible({ timeout: listPresenceTimeout });
+  await expect(programs.programNameText(programName)).toBeVisible({ timeout: listPresenceTimeout });
 }
 
 export async function expectDuplicateRejected(
