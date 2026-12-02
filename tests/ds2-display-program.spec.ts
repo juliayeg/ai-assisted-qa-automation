@@ -245,8 +245,26 @@ import {
   
       const modal = await openEditProgramModal(programs, secondName);
       await modal.programName.fill(firstName);
+      const saveResponsePromise = page
+        .waitForResponse(
+          (res) => res.request().method() === 'PATCH' && /\/api\/programs\//.test(res.url()),
+          { timeout: 10_000 },
+        )
+        .catch(() => null);
       await modal.clickSave();
-  
+      const saveResponse = await saveResponsePromise;
+      if (saveResponse?.ok()) {
+        await page
+          .waitForResponse(
+            (res) => res.request().method() === 'GET' && /\/api\/programs/.test(res.url()),
+            { timeout: 10_000 },
+          )
+          .catch(() => null);
+      }
+      if (saveResponse) {
+        expect(saveResponse.ok(), 'Duplicate rename PATCH should be rejected').toBe(false);
+      }
+
       await expect(modal.dialog).toBeVisible();
       await expect(programs.editProgramButton(secondName)).toHaveCount(1);
       await expect(programs.editProgramButton(firstName)).toHaveCount(1);
