@@ -12,6 +12,7 @@ import {
     seedProgramForEdit,
   } from '../fixtures/programs-page-expect';
   import { uniqueSuffix } from '../fixtures/test-data';
+  import { ApiRoutes } from '../test-data/enums/api-routes';
   
   test.describe('DS-2 — Edit existing program details', () => {
     test.beforeEach(async ({ page, trackProgram, apiToken }) => {
@@ -245,8 +246,34 @@ import {
   
       const modal = await openEditProgramModal(programs, secondName);
       await modal.programName.fill(firstName);
+
+      const patchRequest = page
+        .waitForRequest(
+          (req) => req.method() === 'PATCH' && /\/api\/programs\//.test(req.url()),
+          { timeout: 5_000 },
+        )
+        .catch((): null => null);
+
+      const listRefresh = page
+        .waitForResponse(
+          (res) =>
+            res.request().method() === 'GET' &&
+            new URL(res.url()).pathname === ApiRoutes.programs,
+          { timeout: 15_000 },
+        )
+        .catch((): null => null);
+
       await modal.clickSave();
-  
+
+      const patchReq = await patchRequest;
+      if (patchReq !== null) {
+        const patchResponse = await patchReq.response();
+        if (patchResponse?.ok()) {
+          await listRefresh;
+          await modal.dialog.waitFor({ state: 'hidden', timeout: 15_000 }).catch(() => {});
+        }
+      }
+
       await expect(modal.dialog).toBeVisible();
       await expect(programs.editProgramButton(secondName)).toHaveCount(1);
       await expect(programs.editProgramButton(firstName)).toHaveCount(1);
