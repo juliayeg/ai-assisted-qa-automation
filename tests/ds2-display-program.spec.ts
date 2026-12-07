@@ -233,7 +233,6 @@ import {
     test('TC-013: Duplicate program name on edit should be rejected', { tag: '@regression' }, async ({
       page,
     }, testInfo) => {
-      test.fail(true, 'Known defect: edit accepts a name that already exists (DS-13 / DS-122)');
       test.setTimeout(180_000);
       const programs = new ProgramsPage(page);
       const suffix = uniqueSuffix(testInfo.testId);
