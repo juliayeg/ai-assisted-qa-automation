@@ -47,7 +47,8 @@ export default defineConfig({
         storageState: 'playwright/.auth/user.json',
       },
       dependencies: ['setup'],
-      testIgnore: /.*\.setup\.ts/,
+      // Project testIgnore replaces the top-level one — keep setup + manual excluded.
+      testIgnore: [/.*\.setup\.ts/, '**/manual/**'],
     },
 
     // {
