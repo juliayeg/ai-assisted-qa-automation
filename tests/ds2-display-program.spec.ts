@@ -233,6 +233,8 @@ import {
     test('TC-013: Duplicate program name on edit should be rejected', { tag: '@regression' }, async ({
       page,
     }, testInfo) => {
+      // Known product defect (DS-13 / DS-122): edit save accepts a name that already exists.
+      // Wait for the save request to finish so this is a real expected failure, not a pre-save race.
       test.fail(true, 'Known defect: edit accepts a name that already exists (DS-13 / DS-122)');
       test.setTimeout(180_000);
       const programs = new ProgramsPage(page);
@@ -245,7 +247,15 @@ import {
   
       const modal = await openEditProgramModal(programs, secondName);
       await modal.programName.fill(firstName);
+
+      const saveResponsePromise = page.waitForResponse(
+        (response) =>
+          /\/api\/programs(?:\/|$)/.test(response.url()) &&
+          ['PUT', 'PATCH', 'POST'].includes(response.request().method()),
+        { timeout: 60_000 },
+      );
       await modal.clickSave();
+      await saveResponsePromise;
   
       await expect(modal.dialog).toBeVisible();
       await expect(programs.editProgramButton(secondName)).toHaveCount(1);
